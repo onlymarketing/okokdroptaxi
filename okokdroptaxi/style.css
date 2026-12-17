@@ -1,0 +1,13 @@
+*{box-sizing:border-box}body{margin:0;font:16px/1.6 system-ui,sans-serif;background:#f3f6f5;color:#10231f}
+header{background:#0b4f43;padding:12px 16px;display:flex;flex-wrap:wrap;gap:8px;justify-content:space-between}
+header a{color:#fff;text-decoration:none;margin-right:14px}.logo{font-weight:800;color:#ffd21f}
+main{max-width:640px;margin:auto;padding:16px}h1{font-size:1.7rem;line-height:1.2}
+.box{background:#fff;padding:16px;border-radius:12px;border-top:6px solid #ffd21f}
+label{display:block;margin-top:10px;font-weight:600}
+input,select,button{width:100%;padding:12px;font:inherit;border:1px solid #9bb;border-radius:8px}
+button{background:#ffd21f;border:0;font-weight:800;margin-top:14px;cursor:pointer}
+.car{display:flex;gap:12px;align-items:center;background:#fff;padding:10px;margin-top:10px;border-radius:10px}
+.car img{width:110px;height:70px;object-fit:cover;border-radius:6px}.car b{margin-left:auto}
+.modal{position:fixed;inset:0;background:#000a;display:grid;place-items:center;padding:16px}
+.modal>div{max-width:360px;width:100%}.link{background:none;font-weight:400;text-decoration:underline}
+.hp{position:absolute;left:-9999px}footer{text-align:center;padding:24px}
