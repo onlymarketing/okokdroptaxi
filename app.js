@@ -9,7 +9,7 @@ const times=[...Array(48)].map((_,i)=>`${(Math.floor(i/2)%12)||12}:${i%2?'30':'0
 const day=n=>{const d=new Date(Date.now()+n*864e5);d.setMinutes(d.getMinutes()-d.getTimezoneOffset());return d.toISOString().slice(0,10)};
 $('#app').innerHTML=`<form class="box">${trip}${inp('from','From','placeholder="Type pickup place"')}${page=='rent'?'':inp('to','To','placeholder="Type drop place"')}
 ${inp('date','Pickup date',`type="date" min="${day(0)}" value="${day(0)}"`)}<div class="quick"><button type="button" data-d="0">Today</button><button type="button" data-d="1">Tomorrow</button></div>
-${sel('time','Pickup time',times)}<label>Select car<select name="car"></select></label>${inp('name','Name')}${inp('mobile','Mobile number',mob)}<input class="hp" name="website" tabindex="-1" autocomplete="off">
+${sel('time','Pickup time',times)}<label>Select your car</label><div class="pick"></div><input type="hidden" name="car">${inp('name','Name')}${inp('mobile','Mobile number',mob)}<input class="hp" name="website" tabindex="-1" autocomplete="off">
 <button>🚕 Check fare</button><small>By submitting, you agree that we may call you about this trip.</small></form><div id="out" aria-live="polite"></div>`;
 const form=$('#app form');form.time.value='9:00 AM';$('#call').href='tel:'+PHONE;
 document.querySelectorAll('[data-d]').forEach(b=>b.onclick=()=>form.date.value=day(+b.dataset.d));
@@ -44,8 +44,26 @@ async function track(){if(!form.to)return;const f=form.from.value.trim(),t=form.
   $('#dist').textContent='Checking distance…';
   try{const j=await(await fetch(`${API}?from=${encodeURIComponent(f)}&to=${encodeURIComponent(t)}`)).json();if(last==f+t)$('#dist').textContent=j.km?`Distance: ${j.km} km · Travel time: about ${j.time}`:''}catch(x){$('#dist').textContent=''}}
 track();
-let CARS=[];
-function fleet(k){$('#fleet .cars').innerHTML=CARS.map((c,i)=>`<div class="car"><img src="${esc(c.Image)}" alt="${esc(c.Car)}" onerror="this.outerHTML='<i>🚖</i>'">${esc(c.Car)}${page!='rent'&&c[k]?`<div class="rate">₹${esc(c[k])}/km</div><small>Driver batta ₹${esc(c.Batta)}</small>`:''}<small>👤 ${esc(c.Seats)} · 🧳 ${esc(c.Bags)}<br>${esc(c.Description)}</small><ul>${String(c.Points).split(';').map(p=>`<li>${esc(p.trim())}</li>`).join('')}</ul><button data-c="${i}">Book</button></div>`).join('');
-  document.querySelectorAll('[data-c]').forEach(b=>b.onclick=()=>{form.car.value=CARS[b.dataset.c].Car;form.scrollIntoView()})}
-document.querySelectorAll('[data-w]').forEach(b=>b.onclick=()=>fleet(b.dataset.w));
-fetch(API).then(r=>r.json()).then(j=>{CARS=j.cars;form.car.innerHTML=CARS.map(c=>`<option value="${esc(c.Car)}">${esc(c.Car)}${page=='out'?' • ₹'+esc(c.OneWayKm)+'/km':''}</option>`).join('');$('#fleet').hidden=false;fleet('OneWayKm')}).catch(()=>form.car.closest('label').hidden=true);
+const D=(n,img,wiki,s,b,o,r,bt)=>({Car:n,Image:img,wiki,Seats:s,Bags:b,OneWayKm:o,RoundKm:r,Batta:bt,Description:'',Points:'AC;Clean interiors'});
+const BASECARS=[D('Sedan (4+1)','sedan.jpg','Suzuki_Dzire',4,2,14,13,400),D('Etios (4+1)','etios.jpg','Toyota_Etios',4,3,14,13,400),D('SUV / Ertiga (6+1)','suv.jpg','Suzuki_Ertiga',6,3,19,18,400),D('Innova (6+1)','innova.jpg','Toyota_Innova',7,4,19,18,400),D('Innova Crysta (6+1)','crysta.jpg','Toyota_Innova',7,4,19,18,400),D('Tempo Traveller (14)','tempo.jpg','Force_Traveller',14,10,26,24,700)];
+let CARS=BASECARS,KM='OneWayKm';const PHOTO={};
+const img=(c)=>`<img data-car="${esc(c.Car)}" src="${esc(PHOTO[c.Car]||c.Image)}" alt="${esc(c.Car)}" loading="lazy">`;
+function photos(){document.querySelectorAll('img[data-car]').forEach(i=>{i.onerror=async()=>{i.onerror=()=>i.style.visibility='hidden';
+  const n=i.dataset.car,w=(BASECARS.find(b=>b.Car===n)||{}).wiki;
+  try{const j=await(await fetch('https://en.wikipedia.org/api/rest_v1/page/summary/'+w)).json();i.src=PHOTO[n]=j.thumbnail.source}catch(x){i.style.visibility='hidden'}};
+  if(i.complete&&!i.naturalWidth)i.onerror()})}
+const rate=c=>page=='rent'||!c[KM]?'':`₹${esc(c[KM])}/km`;
+function picker(){if(!CARS.some(c=>c.Car===form.car.value))form.car.value=CARS[0].Car;
+  $('.pick').innerHTML=CARS.map((c,i)=>`<button type="button" class="opt${c.Car===form.car.value?' sel':''}" data-p="${i}">${img(c)}<b>${esc(c.Car)}</b><span>${rate(c)}</span></button>`).join('');
+  document.querySelectorAll('[data-p]').forEach(b=>b.onclick=()=>{form.car.value=CARS[b.dataset.p].Car;document.querySelectorAll('.opt').forEach(o=>o.classList.toggle('sel',o===b))});photos()}
+function fleet(){$('#fleet .cars').innerHTML=CARS.map((c,i)=>`<div class="car">${img(c)}<h3>${esc(c.Car)}</h3><div class="rate">${rate(c)}</div>${page!='rent'?`<small>Driver batta ₹${esc(c.Batta)}</small>`:''}<small>👤 ${esc(c.Seats)} seats · 🧳 ${esc(c.Bags)} bags<br>${esc(c.Description)}</small><ul>${String(c.Points).split(';').map(p=>`<li>${esc(p.trim())}</li>`).join('')}</ul><button data-c="${i}">Book now</button></div>`).join('');
+  document.querySelectorAll('[data-c]').forEach(b=>b.onclick=()=>{form.car.value=CARS[b.dataset.c].Car;picker();form.scrollIntoView()});
+  document.querySelectorAll('[data-w]').forEach(b=>b.classList.toggle('sel',b.dataset.w===KM));photos()}
+function slider(){const x=CARS.map(c=>`<figure>${img(c)}<figcaption>${esc(c.Car)}</figcaption></figure>`).join('');$('.move').innerHTML=`<div>${x}${x}</div>`;photos()}
+document.querySelectorAll('[data-w]').forEach(b=>b.onclick=()=>{KM=b.dataset.w;fleet()});
+form.trip.addEventListener('change',()=>{KM=form.trip.value=='Round Trip'?'RoundKm':'OneWayKm';picker();fleet()});
+const left=document.createElement('div');left.append($('.hero h1'),$('.cta'));left.insertAdjacentHTML('beforeend','<div class="move"></div>');
+$('.road').remove();$('.hero').append(left,$('#app'));
+$('footer').insertAdjacentHTML('beforeend','<br><small>Car photos may be from <a href="https://en.wikipedia.org">Wikipedia / Wikimedia Commons</a> contributors (see each car’s article for licence) and are for illustration.</small>');
+const draw=()=>{$('#fleet').hidden=false;picker();fleet();slider()};draw();
+fetch(API).then(r=>r.json()).then(j=>{if(j.cars&&j.cars.length){CARS=j.cars;draw()}}).catch(()=>console.warn('Tariff sheet not connected: check API in config.js'));
