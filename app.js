@@ -13,38 +13,61 @@ ${sel('time','Pickup time',times)}<label>Select your car</label><div class="pick
 <button>🚕 Check fare</button><small>By submitting, you agree that we may call you about this trip.</small></form><div id="out" aria-live="polite"></div>`;
 const form=$('#app form');form.time.value='9:00 AM';$('#call').href='tel:'+PHONE;
 document.querySelectorAll('[data-d]').forEach(b=>b.onclick=()=>form.date.value=day(+b.dataset.d));
-for(const n of ['from','to']){const i=form[n];if(!i)continue;const box=document.createElement('div');box.className='sug';box.hidden=true;i.after(box);
-  const show=()=>{const q=i.value.toLowerCase();const m=PLACES.filter(p=>p.toLowerCase().includes(q)).sort((a,b)=>b.toLowerCase().startsWith(q)-a.toLowerCase().startsWith(q)).slice(0,30);box.innerHTML=m.map(p=>`<div>${p}</div>`).join('');box.hidden=!m.length};
-  i.oninput=i.onfocus=show;i.onblur=()=>box.hidden=true;box.onpointerdown=e=>{e.preventDefault();if(e.target!==box){i.value=e.target.textContent;box.hidden=true;track()}}
-  i.onchange=()=>track()}
+const G=typeof GKEY!=='undefined'?GKEY:'';
+async function places(q){try{
+  if(G){const j=await(await fetch('https://places.googleapis.com/v1/places:autocomplete',{method:'POST',headers:{'Content-Type':'application/json','X-Goog-Api-Key':G},body:JSON.stringify({input:q,includedRegionCodes:['in']})})).json();return (j.suggestions||[]).map(x=>x.placePrediction.text.text)}
+  const j=await(await fetch('https://photon.komoot.io/api/?limit=15&bbox=68,6,98,36&q='+encodeURIComponent(q))).json();
+  return j.features.map(f=>{const p=f.properties;return [...new Set([p.name,p.street,p.district,p.city,p.county,p.state,p.postcode].filter(Boolean))].join(', ')});
+}catch(x){return []}}
+for(const n of ['from','to']){const i=form[n];if(!i)continue;const box=document.createElement('div');box.className='sug';box.hidden=true;i.after(box);let timer;
+  const paint=m=>{box.innerHTML=[...new Set(m)].slice(0,25).map(p=>`<div>📍 <span>${esc(p)}</span></div>`).join('');box.hidden=!m.length||document.activeElement!==i};
+  const show=()=>{const v=i.value,q=v.toLowerCase();const local=PLACES.filter(p=>p.toLowerCase().includes(q)).sort((a,b)=>b.toLowerCase().startsWith(q)-a.toLowerCase().startsWith(q));paint(local);clearTimeout(timer);
+    if(v.length>2)timer=setTimeout(async()=>{const r=await places(v);if(i.value===v&&r.length)paint([...r,...local])},300)};
+  i.oninput=i.onfocus=show;i.onblur=()=>box.hidden=true;box.onpointerdown=e=>e.preventDefault();
+  box.onclick=e=>{const d=e.target.closest('.sug>div');if(d){i.value=d.querySelector('span').textContent;box.hidden=true;track()}};i.onchange=()=>track()}
 if(page=='air'){const set=()=>{const pick=form.trip.value.startsWith('Pickup');form.from.value=pick?AIR:'';form.to.value=pick?'':AIR};form.trip.onchange=()=>{set();track()};set()}
 const q=new URLSearchParams(location.search);for(const n of ['from','to'])if(q.get(n)&&form[n])form[n].value=q.get(n);
 const send=d=>fetch(API,{method:'POST',body:JSON.stringify(d)}).then(r=>r.json()).then(j=>{if(!j.ok)throw 0;return j});
-form.onsubmit=async e=>{e.preventDefault();const b=form.querySelector('button:not([type])'),out=$('#out');b.disabled=true;out.textContent='Sending your request…';
-  const d=Object.fromEntries(new FormData(form));d.when=d.date+' '+d.time;
-  try{const data={page,...d};const j=await send({type:'fare',...data});const f=j.fare;
-    const w=document.createElement('div');w.className='modal';
-    w.innerHTML=`<div class="box sum"><h3>Trip details and fare</h3><p><b>${esc(d.name)}</b> · ${esc(d.mobile)}<br>${esc(d.from)}${d.to?' → '+esc(d.to):''}<br>${esc(d.when)} · ${esc(d.trip)}<br>${esc(d.car)}${j.km?' · '+j.km+' km':''}</p>
-    ${f?f.lines.map(l=>`<div class="row">${esc(l[0])}<b>₹${l[1]}</b></div>`).join('')+`<div class="row total">Estimated fare<b>₹${f.total}</b></div><small>Toll, parking and permit extra.</small>`:'<p>Our team will explain the rent.</p>'}
-    <p>Our team will call you within 2 minutes to arrange your car.</p><button>Confirm booking</button><button class="x">Close</button></div>`;
-    document.body.append(w);out.textContent='';w.querySelector('.x').onclick=()=>w.remove();
-    const ok=w.querySelector('button');ok.onclick=async()=>{ok.disabled=true;try{await send({type:'confirm',...data});ok.textContent='✅ Booking request sent'}catch(x){ok.disabled=false;alert('Not sent. Please call us.')}};
-  }catch(x){out.textContent='Sorry, the request was not sent. Please call us.'}b.disabled=false};
+function calc(c,d,km){
+  if(page==='rent'){const p=Number(c['H'+parseInt(d.trip)]);return p?{total:p,lines:[['Package '+d.trip,p]]}:null}
+  if(!km)return null;
+  if(page==='air'){const r=Number(c.AirKm);if(!r)return null;const b=Number(c.AirBase)||0,x=Math.round(km*r);return {total:b+x,lines:[['Base',b],[km+' km x ₹'+r,x]]}}
+  const round=d.trip==='Round Trip',r=Number(round?c.RoundKm:c.OneWayKm);if(!r)return null;
+  const k=Math.max(round?km*2:km,Number(round?c.MinRound:c.MinOneWay)||0),x=Math.round(k*r),b=Number(c.Batta)||0;
+  return {total:x+b,lines:[[k+' km x ₹'+r,x],['Driver batta',b]]}}
+const fareHTML=(f,wait)=>f?f.lines.map(l=>`<div class="row">${esc(l[0])}<b>₹${esc(l[1])}</b></div>`).join('')+`<div class="row total">Estimated fare<b>₹${esc(f.total)}</b></div><small>Toll, parking and permit extra.</small>`:`<p>${wait?'Calculating distance and fare…':'Our team will explain the rent.'}</p>`;
+form.onsubmit=e=>{e.preventDefault();
+  const d=Object.fromEntries(new FormData(form));d.when=d.date+' '+d.time;const data={page,...d};
+  const c=CARS.find(x=>x.Car===d.car)||CARS[0],km=KMKEY===(d.from||'').trim()+(d.to||'').trim()?KMV:0;
+  const w=document.createElement('div');w.className='modal';
+  w.innerHTML=`<div class="box sum"><h3>Trip details and fare</h3>${img(c)}<p><b>${esc(d.name)}</b> · ${esc(d.mobile)}<br>${esc(d.from)}${d.to?' → '+esc(d.to):''}<br>${esc(d.when)} · ${esc(d.trip)}<br>${esc(d.car)}${km?' · '+km+' km':''}</p>
+  ${d.to?`<iframe class="mini" title="Route map" src="${mapURL(d.from,d.to)}"></iframe>`:''}<div class="fare">${fareHTML(calc(c,d,km),page!=='rent'&&!km)}</div><p class="status" aria-live="polite">Our team will call you within 2 minutes to arrange your car.</p><button>Confirm booking</button><button class="x">Close</button></div>`;
+  document.body.append(w);photos();w.querySelector('.x').onclick=()=>w.remove();
+  const st=w.querySelector('.status');
+  if(page!=='rent'&&!km)getRoute(d.from,d.to).then(j=>w.querySelector('.fare').innerHTML=(j.km?`<div class="row">Distance<b>${j.km} km</b></div>`:'')+fareHTML(calc(c,d,j.km),false));
+  send({type:'fare',...data}).catch(()=>st.textContent='⚠️ Request not sent. Please call '+PHONE);
+  const ok=w.querySelector('button');ok.onclick=()=>{ok.disabled=true;ok.textContent='✅ Booking request sent';send({type:'confirm',...data}).catch(()=>{ok.disabled=false;ok.textContent='Not sent. Tap to retry'})}};
 const m=document.createElement('div');m.className='modal';
 m.innerHTML=`<form class="box"><img src="logo.png" alt=""><h3>📱 Your mobile number</h3><p>No OTP. Your number is kept secure and used only to contact you about your taxi booking.</p>${inp('mobile','',mob)}<button>Submit</button><button type="button" class="x">Close</button></form>`;
-document.body.append(m);m.querySelector('.x').onclick=()=>m.remove();
-m.querySelector('form').onsubmit=async e=>{e.preventDefault();try{await send({type:'popup',page,mobile:e.target.mobile.value});m.remove()}catch(x){alert('Not saved. Please try again.')}};
+const load=()=>{try{return localStorage.getItem('mobile')||''}catch(x){return ''}};
+form.mobile.value=load();
+let fromTab=false;try{fromTab=sessionStorage.getItem('tab');sessionStorage.removeItem('tab')}catch(x){}
+if(!fromTab)document.body.append(m);
+m.querySelector('.x').onclick=()=>m.remove();
+m.querySelector('form').onsubmit=e=>{e.preventDefault();const n=e.target.mobile.value;if(!/^[6-9]\d{9}$/.test(n))return;
+  form.mobile.value=n;try{localStorage.setItem('mobile',n)}catch(x){}m.remove();send({type:'popup',page,mobile:n}).catch(()=>{})};
 const io=new IntersectionObserver(a=>a.forEach(x=>x.isIntersecting&&x.target.classList.add('on')),{threshold:.05});document.querySelectorAll('.reveal').forEach(s=>io.observe(s));
 
 const hero=$('.hero');hero.after(Object.assign(document.createElement('div'),{className:'cta',innerHTML:`<a href="tel:${PHONE}">📞 Call +91 86081 99000</a><a href="https://wa.me/${PHONE.slice(1)}">💬 WhatsApp</a>`}));
 $('#app').insertAdjacentHTML('afterend','<section id="map" hidden><h2>Route map and distance</h2><p id="dist"></p><iframe title="Route map" loading="lazy"></iframe></section><section id="fleet" hidden><h2>Vehicle tariff</h2><div class="quick"><button data-w="OneWayKm">One way</button><button data-w="RoundKm">Round trip</button></div><div class="cars"></div></section>');
-let last='';
+let last='',KMKEY='',KMV=0;const ROUTES={};
+function mapURL(f,t){return `https://maps.google.com/maps?saddr=${encodeURIComponent(f)}&daddr=${encodeURIComponent(t)}&output=embed`}
+function getRoute(f,t){const k=f+'|'+t;return ROUTES[k]||(ROUTES[k]=fetch(`${API}?from=${encodeURIComponent(f)}&to=${encodeURIComponent(t)}`).then(r=>r.json()).catch(()=>{delete ROUTES[k];return {km:0}}))}
 async function track(){if(!form.to)return;const f=form.from.value.trim(),t=form.to.value.trim();if(!f||!t||f+t==last)return;last=f+t;
-  $('#map').hidden=false;$('#map iframe').src=`https://maps.google.com/maps?saddr=${encodeURIComponent(f)}&daddr=${encodeURIComponent(t)}&output=embed`;
-  $('#dist').textContent='Checking distance…';
-  try{const j=await(await fetch(`${API}?from=${encodeURIComponent(f)}&to=${encodeURIComponent(t)}`)).json();if(last==f+t)$('#dist').textContent=j.km?`Distance: ${j.km} km · Travel time: about ${j.time}`:''}catch(x){$('#dist').textContent=''}}
+  $('#map').hidden=false;$('#map iframe').src=mapURL(f,t);$('#dist').textContent='Checking distance…';
+  const j=await getRoute(f,t);if(last!=f+t)return;KMKEY=f+t;KMV=j.km;$('#dist').textContent=j.km?`Distance: ${j.km} km · Travel time: about ${j.time}`:''}
 track();
-const D=(n,img,wiki,s,b,o,r,bt)=>({Car:n,Image:img,wiki,Seats:s,Bags:b,OneWayKm:o,RoundKm:r,Batta:bt,Description:'',Points:'AC;Clean interiors'});
+const D=(n,img,wiki,s,b,o,r,bt)=>({Car:n,Image:img,wiki,Seats:s,Bags:b,OneWayKm:o,RoundKm:r,MinOneWay:130,MinRound:250,Batta:bt,Description:'',Points:'AC;Clean interiors'});
 const BASECARS=[D('Sedan (4+1)','sedan.jpg','Suzuki_Dzire',4,2,14,13,400),D('Etios (4+1)','etios.jpg','Toyota_Etios',4,3,14,13,400),D('SUV / Ertiga (6+1)','suv.jpg','Suzuki_Ertiga',6,3,19,18,400),D('Innova (6+1)','innova.jpg','Toyota_Innova',7,4,19,18,400),D('Innova Crysta (6+1)','crysta.jpg','Toyota_Innova',7,4,19,18,400),D('Tempo Traveller (14)','tempo.jpg','Force_Traveller',14,10,26,24,700)];
 let CARS=BASECARS,KM='OneWayKm';const PHOTO={};
 const img=(c)=>`<img data-car="${esc(c.Car)}" src="${esc(PHOTO[c.Car]||c.Image)}" alt="${esc(c.Car)}" loading="lazy">`;
@@ -67,3 +90,6 @@ $('.road').remove();$('.hero').append(left,$('#app'));
 $('footer').insertAdjacentHTML('beforeend','<br><small>Car photos may be from <a href="https://en.wikipedia.org">Wikipedia / Wikimedia Commons</a> contributors (see each car’s article for licence) and are for illustration.</small>');
 const draw=()=>{$('#fleet').hidden=false;picker();fleet();slider()};draw();
 fetch(API).then(r=>r.json()).then(j=>{if(j.cars&&j.cars.length){CARS=j.cars;draw()}}).catch(()=>console.warn('Tariff sheet not connected: check API in config.js'));
+form.insertAdjacentHTML('afterbegin','<div class="tabs">'+[['out','outstation.html','Outstation','One way · Round trip'],['air','airport.html','Airport','Pick · Drop'],['rent','rental.html','Rental','Hourly booking']].map(t=>`<a href="${t[1]}" class="${t[0]===page?'sel':''}"><b>${t[2]}</b><small>${t[3]}</small></a>`).join('')+'</div>');
+document.querySelectorAll('.tabs a').forEach(a=>a.onclick=()=>{try{sessionStorage.setItem('tab',1)}catch(x){}});
+$('footer').insertAdjacentHTML('beforeend','<br><small>Address suggestions: © OpenStreetMap contributors / Google</small>');
