@@ -1,0 +1,51 @@
+const esc=v=>String(v??'').replace(/[&<>"']/g,c=>'&#'+c.charCodeAt(0)+';');
+const page=document.body.dataset.page,$=s=>document.querySelector(s),AIR='Chennai International Airport';
+const PLACES=['Chennai International Airport', 'Central Railway Station, Chennai', 'Egmore, Chennai', 'Koyambedu, Chennai', 'Tambaram, Chennai', 'T Nagar, Chennai', 'Velachery, Chennai', 'Anna Nagar, Chennai', 'Adyar, Chennai', 'Porur, Chennai', 'Guindy, Chennai', 'Chromepet, Chennai', 'Pallavaram, Chennai', 'Perungalathur, Chennai', 'Vandalur, Chennai', 'Sholinganallur, Chennai', 'Thoraipakkam, Chennai', 'Medavakkam, Chennai', 'Ambattur, Chennai', 'Avadi, Chennai', 'Poonamallee, Chennai', 'Vadapalani, Chennai', 'Mylapore, Chennai', 'Triplicane, Chennai', 'Perambur, Chennai', 'Madhavaram, Chennai', 'Kilambakkam, Chennai', 'Navalur, Chennai', 'Siruseri, Chennai', 'Gandhipuram, Coimbatore', 'RS Puram, Coimbatore', 'Peelamedu, Coimbatore', 'Saravanampatti, Coimbatore', 'Singanallur, Coimbatore', 'Ukkadam, Coimbatore', 'Airport, Coimbatore', 'Electronic City, Bangalore', 'Whitefield, Bangalore', 'Majestic, Bangalore', 'Koramangala, Bangalore', 'Hebbal, Bangalore', 'Airport, Bangalore', 'Mattuthavani, Madurai', 'Periyar, Madurai', 'Airport, Madurai', 'Srirangam, Trichy', 'Central Bus Stand, Trichy', 'Airport, Trichy', 'Chennai', 'Coimbatore', 'Bangalore', 'Madurai', 'Trichy', 'Salem', 'Erode', 'Tiruppur', 'Vellore', 'Tirupati', 'Tiruvannamalai', 'Pondicherry', 'Villupuram', 'Cuddalore', 'Chidambaram', 'Kumbakonam', 'Thanjavur', 'Mayiladuthurai', 'Nagapattinam', 'Velankanni', 'Tiruvarur', 'Karaikal', 'Karaikudi', 'Sivaganga', 'Ramanathapuram', 'Rameswaram', 'Virudhunagar', 'Sivakasi', 'Tirunelveli', 'Tenkasi', 'Courtallam', 'Thoothukudi', 'Tiruchendur', 'Kanyakumari', 'Nagercoil', 'Dindigul', 'Palani', 'Kodaikanal', 'Theni', 'Ooty', 'Coonoor', 'Pollachi', 'Valparai', 'Mettupalayam', 'Sathyamangalam', 'Gobichettipalayam', 'Namakkal', 'Karur', 'Perambalur', 'Ariyalur', 'Jayankondam', 'Neyveli', 'Virudhachalam', 'Kallakurichi', 'Ulundurpet', 'Tindivanam', 'Gingee', 'Chengalpattu', 'Mahabalipuram', 'Kanchipuram', 'Arakkonam', 'Ranipet', 'Arcot', 'Ambur', 'Vaniyambadi', 'Tirupattur', 'Krishnagiri', 'Hosur', 'Dharmapuri', 'Yercaud', 'Mettur', 'Sriperumbudur', 'Tiruvallur', 'Tiruttani', 'Gudiyatham', 'Pattukkottai', 'Pudukkottai', 'Manapparai', 'Tiruchengode', 'Rasipuram', 'Attur', 'Udumalpet', 'Dharapuram', 'Kovilpatti', 'Rajapalayam', 'Aruppukkottai', 'Paramakudi', 'Sirkazhi', 'Vedaranyam', 'Mannargudi', 'Mysore', 'Tumkur', 'Nellore', 'Chittoor', 'Kalahasti', 'Palakkad', 'Thrissur', 'Kochi', 'Munnar', 'Trivandrum', 'Guruvayur'];
+const inp=(n,l,x='')=>`<label>${l}<input name="${n}" required autocomplete="off" ${x}></label>`;
+const sel=(n,l,o)=>`<label>${l}<select name="${n}">${o.map(v=>`<option>${v}</option>`).join('')}</select></label>`;
+const mob='type="tel" inputmode="numeric" maxlength="10" pattern="[6-9][0-9]{9}" title="10 digit mobile number" placeholder="10 digit mobile number"';
+const trip={out:sel('trip','Trip type',['One-Way Trip','Round Trip']),air:sel('trip','Trip type',['Pickup from Airport','Drop to Airport']),rent:sel('trip','Package',[2,3,4,5,6,7].map(h=>`${h} Hours (${h*10} km)`))}[page];
+const times=[...Array(48)].map((_,i)=>`${(Math.floor(i/2)%12)||12}:${i%2?'30':'00'} ${i<24?'AM':'PM'}`);
+const day=n=>{const d=new Date(Date.now()+n*864e5);d.setMinutes(d.getMinutes()-d.getTimezoneOffset());return d.toISOString().slice(0,10)};
+$('#app').innerHTML=`<form class="box">${trip}${inp('from','From','placeholder="Type pickup place"')}${page=='rent'?'':inp('to','To','placeholder="Type drop place"')}
+${inp('date','Pickup date',`type="date" min="${day(0)}" value="${day(0)}"`)}<div class="quick"><button type="button" data-d="0">Today</button><button type="button" data-d="1">Tomorrow</button></div>
+${sel('time','Pickup time',times)}<label>Select car<select name="car"></select></label>${inp('name','Name')}${inp('mobile','Mobile number',mob)}<input class="hp" name="website" tabindex="-1" autocomplete="off">
+<button>🚕 Check fare</button><small>By submitting, you agree that we may call you about this trip.</small></form><div id="out" aria-live="polite"></div>`;
+const form=$('#app form');form.time.value='9:00 AM';$('#call').href='tel:'+PHONE;
+document.querySelectorAll('[data-d]').forEach(b=>b.onclick=()=>form.date.value=day(+b.dataset.d));
+for(const n of ['from','to']){const i=form[n];if(!i)continue;const box=document.createElement('div');box.className='sug';box.hidden=true;i.after(box);
+  const show=()=>{const q=i.value.toLowerCase();const m=PLACES.filter(p=>p.toLowerCase().includes(q)).sort((a,b)=>b.toLowerCase().startsWith(q)-a.toLowerCase().startsWith(q)).slice(0,30);box.innerHTML=m.map(p=>`<div>${p}</div>`).join('');box.hidden=!m.length};
+  i.oninput=i.onfocus=show;i.onblur=()=>box.hidden=true;box.onpointerdown=e=>{e.preventDefault();if(e.target!==box){i.value=e.target.textContent;box.hidden=true;track()}}
+  i.onchange=()=>track()}
+if(page=='air'){const set=()=>{const pick=form.trip.value.startsWith('Pickup');form.from.value=pick?AIR:'';form.to.value=pick?'':AIR};form.trip.onchange=()=>{set();track()};set()}
+const q=new URLSearchParams(location.search);for(const n of ['from','to'])if(q.get(n)&&form[n])form[n].value=q.get(n);
+const send=d=>fetch(API,{method:'POST',body:JSON.stringify(d)}).then(r=>r.json()).then(j=>{if(!j.ok)throw 0;return j});
+form.onsubmit=async e=>{e.preventDefault();const b=form.querySelector('button:not([type])'),out=$('#out');b.disabled=true;out.textContent='Sending your request…';
+  const d=Object.fromEntries(new FormData(form));d.when=d.date+' '+d.time;
+  try{const data={page,...d};const j=await send({type:'fare',...data});const f=j.fare;
+    const w=document.createElement('div');w.className='modal';
+    w.innerHTML=`<div class="box sum"><h3>Trip details and fare</h3><p><b>${esc(d.name)}</b> · ${esc(d.mobile)}<br>${esc(d.from)}${d.to?' → '+esc(d.to):''}<br>${esc(d.when)} · ${esc(d.trip)}<br>${esc(d.car)}${j.km?' · '+j.km+' km':''}</p>
+    ${f?f.lines.map(l=>`<div class="row">${esc(l[0])}<b>₹${l[1]}</b></div>`).join('')+`<div class="row total">Estimated fare<b>₹${f.total}</b></div><small>Toll, parking and permit extra.</small>`:'<p>Our team will explain the rent.</p>'}
+    <p>Our team will call you within 2 minutes to arrange your car.</p><button>Confirm booking</button><button class="x">Close</button></div>`;
+    document.body.append(w);out.textContent='';w.querySelector('.x').onclick=()=>w.remove();
+    const ok=w.querySelector('button');ok.onclick=async()=>{ok.disabled=true;try{await send({type:'confirm',...data});ok.textContent='✅ Booking request sent'}catch(x){ok.disabled=false;alert('Not sent. Please call us.')}};
+  }catch(x){out.textContent='Sorry, the request was not sent. Please call us.'}b.disabled=false};
+const m=document.createElement('div');m.className='modal';
+m.innerHTML=`<form class="box"><img src="logo.png" alt=""><h3>📱 Your mobile number</h3><p>No OTP. Your number is kept secure and used only to contact you about your taxi booking.</p>${inp('mobile','',mob)}<button>Submit</button><button type="button" class="x">Close</button></form>`;
+document.body.append(m);m.querySelector('.x').onclick=()=>m.remove();
+m.querySelector('form').onsubmit=async e=>{e.preventDefault();try{await send({type:'popup',page,mobile:e.target.mobile.value});m.remove()}catch(x){alert('Not saved. Please try again.')}};
+const io=new IntersectionObserver(a=>a.forEach(x=>x.isIntersecting&&x.target.classList.add('on')),{threshold:.05});document.querySelectorAll('.reveal').forEach(s=>io.observe(s));
+
+const hero=$('.hero');hero.after(Object.assign(document.createElement('div'),{className:'cta',innerHTML:`<a href="tel:${PHONE}">📞 Call +91 86081 99000</a><a href="https://wa.me/${PHONE.slice(1)}">💬 WhatsApp</a>`}));
+$('#app').insertAdjacentHTML('afterend','<section id="map" hidden><h2>Route map and distance</h2><p id="dist"></p><iframe title="Route map" loading="lazy"></iframe></section><section id="fleet" hidden><h2>Vehicle tariff</h2><div class="quick"><button data-w="OneWayKm">One way</button><button data-w="RoundKm">Round trip</button></div><div class="cars"></div></section>');
+let last='';
+async function track(){if(!form.to)return;const f=form.from.value.trim(),t=form.to.value.trim();if(!f||!t||f+t==last)return;last=f+t;
+  $('#map').hidden=false;$('#map iframe').src=`https://maps.google.com/maps?saddr=${encodeURIComponent(f)}&daddr=${encodeURIComponent(t)}&output=embed`;
+  $('#dist').textContent='Checking distance…';
+  try{const j=await(await fetch(`${API}?from=${encodeURIComponent(f)}&to=${encodeURIComponent(t)}`)).json();if(last==f+t)$('#dist').textContent=j.km?`Distance: ${j.km} km · Travel time: about ${j.time}`:''}catch(x){$('#dist').textContent=''}}
+track();
+let CARS=[];
+function fleet(k){$('#fleet .cars').innerHTML=CARS.map((c,i)=>`<div class="car"><img src="${esc(c.Image)}" alt="${esc(c.Car)}" onerror="this.outerHTML='<i>🚖</i>'">${esc(c.Car)}${page!='rent'&&c[k]?`<div class="rate">₹${esc(c[k])}/km</div><small>Driver batta ₹${esc(c.Batta)}</small>`:''}<small>👤 ${esc(c.Seats)} · 🧳 ${esc(c.Bags)}<br>${esc(c.Description)}</small><ul>${String(c.Points).split(';').map(p=>`<li>${esc(p.trim())}</li>`).join('')}</ul><button data-c="${i}">Book</button></div>`).join('');
+  document.querySelectorAll('[data-c]').forEach(b=>b.onclick=()=>{form.car.value=CARS[b.dataset.c].Car;form.scrollIntoView()})}
+document.querySelectorAll('[data-w]').forEach(b=>b.onclick=()=>fleet(b.dataset.w));
+fetch(API).then(r=>r.json()).then(j=>{CARS=j.cars;form.car.innerHTML=CARS.map(c=>`<option value="${esc(c.Car)}">${esc(c.Car)}${page=='out'?' • ₹'+esc(c.OneWayKm)+'/km':''}</option>`).join('');$('#fleet').hidden=false;fleet('OneWayKm')}).catch(()=>form.car.closest('label').hidden=true);
